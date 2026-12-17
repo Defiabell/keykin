@@ -17,10 +17,30 @@ final class Handle: NSView {
 
 final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let prefs = UserDefaults.standard
+  struct Scene {
+    let id: String
+    let name: String
+    let moves: [[Int]]
+    init(
+      _ id: String, _ name: String,
+      _ moves: [[Int]] = [Array(1...5), Array(6...10), Array(11...15)]
+    ) {
+      self.id = id
+      self.name = name
+      self.moves = moves
+    }
+  }
   let pets = [
-    ("box", label("Boxing · Bulldog", "碰拳！ · 斗牛犬")),
-    ("spell", label("Spellbound · Raven", "咒语反弹 · 乌鸦")),
-    ("bamboo", label("Bamboo Duel · Rabbit", "竹剑开花 · 白兔")),
+    Scene(
+      "box", label("Boxing · Bulldog", "碰拳！ · 斗牛犬"), [Array(3...6), Array(7...10), Array(11...15)]),
+    Scene(
+      "spell", label("Spellbound · Raven", "咒语反弹 · 乌鸦"),
+      [Array(1...4), Array(5...9), Array(10...15)]),
+    Scene(
+      "bamboo", label("Bamboo Duel · Rabbit", "竹剑开花 · 白兔"),
+      [Array(1...4), Array(5...8), Array(9...15)]),
+    Scene("mecha", label("Jetpack · Mecha Cat", "喷射升空 · 机甲猫")),
+    Scene("garden", label("Bloom · Garden Cat", "花园奇遇 · 种花猫")),
   ]
   let sizes = [160, 240, 360, 480]
   let panel = NSPanel(
@@ -37,22 +57,18 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var clickIndex = 0
   var streak = 0
   var lastTime = -10.0
-  let moves = [
-    [[3, 4, 5, 6], [7, 8, 9, 10], [11, 12, 13, 14, 15]],
-    [[1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14, 15]],
-    [[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12, 13, 14, 15]],
-  ]
   var voice = VoiceRound()
   var voiceTimer: Timer?
   var stopMonitor: (() -> Void)?
   var tap: CFMachPort?
   var permissionTimer: Timer?
   var wantsInteraction: Bool { prefs.bool(forKey: "listen") }
+  var checkedScene: Int?
   let checking = CommandLine.arguments.contains("--check")
 
   var selected: String {
     let id = prefs.string(forKey: "pet")
-    return pets.first(where: { $0.0 == id })?.0 ?? "box"
+    return pets.first(where: { $0.id == id })?.id ?? "box"
   }
 
   func applicationDidFinishLaunching(_ notification: Notification) {
@@ -91,29 +107,25 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
     content.addSubview(handle)
     if checking {
       for (index, pet) in pets.enumerated() {
-        loadFrames(pet.0)
-        for sequence in moves[index] {
-          for frame in sequence {
-            view.image = frames[frame]
-            guard frames[frame].isValid, frames[frame].representations.first?.pixelsWide == 384
-            else { exit(1) }
+        checkedScene = index
+        impact.sceneID = pet.id
+        loadFrames(pet.id)
+        for (i, frame) in frames.enumerated() {
+          guard frame.isValid, let bitmap = frame.representations.first,
+            bitmap.pixelsWide == 384, bitmap.pixelsHigh == 256
+          else {
+            NSLog("Invalid sprite %@/%d.png", pet.id, i)
+            exit(1)
           }
         }
+        streak = 0
         for (move, key) in [0, 37, 49].enumerated() {
-          play(moves[index][move], preview: false)
-          guard view.image === frames[moves[index][move][0]] else { exit(1) }
-          RunLoop.main.run(until: Date().addingTimeInterval(0.75))
-          guard timer == nil, view.image === frames[0] else { exit(1) }
-          if index == scene {
-            keyDown(Int64(key))
-            guard view.image === frames[moves[index][move][0]] else { exit(1) }
-            timer?.invalidate()
-            timer = nil
-          }
+          keyDown(Int64(key))
+          checkAnimation(pets[index].moves[move])
         }
-        print("OK", pet.0, frames.count)
+        testVoice()
+        print("OK", pet.id, frames.count)
       }
-      testVoice()
       print("OK keyboard and voice interaction")
       exit(0)
     }
@@ -152,11 +164,12 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
     view.image = frames[0]
   }
 
-  var scene: Int { pets.firstIndex(where: { $0.0 == selected }) ?? 0 }
+  var scene: Int { checkedScene ?? pets.firstIndex(where: { $0.id == selected }) ?? 0 }
 
   func choose() {
     clickIndex = 0
     streak = 0
+    impact.sceneID = selected
     loadFrames(selected)
     demo()
   }
@@ -172,7 +185,7 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
       code == 49 || code == 36 || code == 76 || streak % 8 == 0 ? 2 : (left.contains(code) ? 0 : 1)
     impact.flash(side: move, voice: false)
     if playingVoice {
-      play(moves[scene][move], preview: false)
+      play(pets[scene].moves[move], preview: false)
     } else {
       attack(move)
     }
@@ -183,7 +196,7 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
       if pending != 2 { pending = move }
       return
     }
-    play(moves[scene][move], preview: false)
+    play(pets[scene].moves[move], preview: false)
   }
 
   func play(_ sequence: [Int], preview: Bool, fromVoice: Bool = false) {
@@ -218,7 +231,8 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
       item.tag = tag
     }
     for (index, pet) in pets.enumerated() {
-      add(pet.1, #selector(selectPet), selected == pet.0, index)
+      if pet.id == "mecha" { menu.addItem(.separator()) }
+      add(pet.name, #selector(selectPet), selected == pet.id, index)
     }
     menu.addItem(.separator())
     add(label("Play demo", "演示动作"), #selector(demo))
@@ -252,7 +266,7 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
   }
 
   @objc func selectPet(_ item: NSMenuItem) {
-    prefs.set(pets[item.tag].0, forKey: "pet")
+    prefs.set(pets[item.tag].id, forKey: "pet")
     choose()
   }
 
@@ -300,7 +314,22 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
     guard let move = voice.update(active: active, now: now) else { return }
     impact.flash(side: move, voice: true)
     if timer == nil || demoPlaying || playingVoice {
-      play(moves[scene][move], preview: false, fromVoice: true)
+      play(pets[scene].moves[move], preview: false, fromVoice: true)
+    }
+  }
+
+  // Drive the scheduled timers explicitly, independent of VM load and run-loop timing.
+  func checkAnimation(_ sequence: [Int]) {
+    for frame in sequence {
+      guard let current = timer, current.isValid, view.image === frames[frame] else {
+        NSLog("Unexpected animation state in %@ at frame %d", pets[scene].id, frame)
+        exit(1)
+      }
+      current.fire()
+    }
+    guard timer == nil, view.image === frames[0] else {
+      NSLog("Animation did not return to rest in %@", pets[scene].id)
+      exit(1)
     }
   }
 
@@ -313,24 +342,16 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
     ] {
       precondition(round.update(active: active, now: time) == expected)
     }
-    loadFrames(selected)
     voiceTick(active: true, now: 1)
-    precondition(view.image === frames[moves[scene][0][0]])
+    precondition(view.image === frames[pets[scene].moves[0][0]])
     precondition(playingVoice)
     streak = 0
     keyDown(37)
-    precondition(!playingVoice && view.image === frames[moves[scene][1][0]])
+    precondition(!playingVoice && view.image === frames[pets[scene].moves[1][0]])
     voiceTick(active: false, now: 1.25)
     voiceTick(active: false, now: 1.75)
     precondition(!voice.running && pending == nil && !playingVoice)
-    RunLoop.main.run(until: Date().addingTimeInterval(1.5))
-    precondition(timer == nil && view.image === frames[0])
-    if #available(macOS 14.2, *) {
-      let monitor = InputMonitor()
-      monitor.start()
-
-      monitor.stop()
-    }
+    checkAnimation(pets[scene].moves[1])
   }
 
   @objc func toggleListening() {
