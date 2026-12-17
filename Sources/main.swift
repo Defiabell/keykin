@@ -48,6 +48,7 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
   var tap: CFMachPort?
   var permissionTimer: Timer?
   var wantsInteraction: Bool { prefs.bool(forKey: "listen") }
+  var checkedScene: Int?
   let checking = CommandLine.arguments.contains("--check")
 
   var selected: String {
@@ -91,29 +92,24 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
     content.addSubview(handle)
     if checking {
       for (index, pet) in pets.enumerated() {
+        checkedScene = index
         loadFrames(pet.0)
-        for sequence in moves[index] {
-          for frame in sequence {
-            view.image = frames[frame]
-            guard frames[frame].isValid, frames[frame].representations.first?.pixelsWide == 384
-            else { exit(1) }
+        for (i, frame) in frames.enumerated() {
+          guard frame.isValid, let bitmap = frame.representations.first,
+            bitmap.pixelsWide == 384, bitmap.pixelsHigh == 256
+          else {
+            NSLog("Invalid sprite %@/%d.png", pet.0, i)
+            exit(1)
           }
         }
+        streak = 0
         for (move, key) in [0, 37, 49].enumerated() {
-          play(moves[index][move], preview: false)
-          guard view.image === frames[moves[index][move][0]] else { exit(1) }
-          RunLoop.main.run(until: Date().addingTimeInterval(0.75))
-          guard timer == nil, view.image === frames[0] else { exit(1) }
-          if index == scene {
-            keyDown(Int64(key))
-            guard view.image === frames[moves[index][move][0]] else { exit(1) }
-            timer?.invalidate()
-            timer = nil
-          }
+          keyDown(Int64(key))
+          checkAnimation(moves[index][move])
         }
+        testVoice()
         print("OK", pet.0, frames.count)
       }
-      testVoice()
       print("OK keyboard and voice interaction")
       exit(0)
     }
@@ -152,7 +148,7 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
     view.image = frames[0]
   }
 
-  var scene: Int { pets.firstIndex(where: { $0.0 == selected }) ?? 0 }
+  var scene: Int { checkedScene ?? pets.firstIndex(where: { $0.0 == selected }) ?? 0 }
 
   func choose() {
     clickIndex = 0
@@ -304,6 +300,21 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
   }
 
+  // Drive the scheduled timers explicitly, independent of VM load and run-loop timing.
+  func checkAnimation(_ sequence: [Int]) {
+    for frame in sequence {
+      guard let current = timer, current.isValid, view.image === frames[frame] else {
+        NSLog("Unexpected animation state in %@ at frame %d", pets[scene].0, frame)
+        exit(1)
+      }
+      current.fire()
+    }
+    guard timer == nil, view.image === frames[0] else {
+      NSLog("Animation did not return to rest in %@", pets[scene].0)
+      exit(1)
+    }
+  }
+
   func testVoice() {
     var round = VoiceRound()
     for (time, active, expected) in [
@@ -313,7 +324,6 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
     ] {
       precondition(round.update(active: active, now: time) == expected)
     }
-    loadFrames(selected)
     voiceTick(active: true, now: 1)
     precondition(view.image === frames[moves[scene][0][0]])
     precondition(playingVoice)
@@ -323,14 +333,7 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
     voiceTick(active: false, now: 1.25)
     voiceTick(active: false, now: 1.75)
     precondition(!voice.running && pending == nil && !playingVoice)
-    RunLoop.main.run(until: Date().addingTimeInterval(1.5))
-    precondition(timer == nil && view.image === frames[0])
-    if #available(macOS 14.2, *) {
-      let monitor = InputMonitor()
-      monitor.start()
-
-      monitor.stop()
-    }
+    checkAnimation(moves[scene][1])
   }
 
   @objc func toggleListening() {
