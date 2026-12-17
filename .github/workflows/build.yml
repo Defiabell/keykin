@@ -10,3 +10,11 @@ jobs:
         with:
           persist-credentials: false
       - run: ./build.sh --test
+      - run: ./build.sh --archive
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Keykin-macOS-universal
+          path: |
+            build/*.zip
+            build/*.zip.sha256
+          if-no-files-found: error
