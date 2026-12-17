@@ -1,0 +1,38 @@
+name: Bug report · 问题反馈
+description: Tell us what stopped working and how to reproduce it. 描述故障和复现方式。
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please remove private text, keystroke logs and conversation audio.
+        请勿附上私人文字、按键记录或通话录音。
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where did it happen? · 出现问题的位置
+      options:
+        - Mac app from Releases · 下载版
+        - Mac app built from source · 源码构建
+        - Browser demo · 网页试玩
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Versions · 版本信息
+      description: OS and Keykin version or browser name and version. 系统与应用版本，或浏览器名称和版本。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce · 复现步骤
+      description: Include the scene and relevant settings. 请说明使用的场景和相关开关状态。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior · 预期与实际表现
+    validations:
+      required: true

@@ -1,46 +1,59 @@
-# Keykin
+<p align="center"><img src="docs/icon.png" width="120" alt="Keykin tabby"></p>
+<h1 align="center">Keykin</h1>
+<p align="center">A little orange tabby lives on your Mac. Your keyboard directs the show.</p>
+<p align="center">
+  <strong><a href="https://keykin.defiabell.com/">Play in your browser</a></strong> ·
+  <strong><a href="https://github.com/Defiabell/keykin/releases">Download the Mac beta</a></strong> ·
+  <a href="README.zh-CN.md">中文说明</a>
+</p>
+<p align="center">
+  <a href="https://github.com/Defiabell/keykin/actions/workflows/build.yml"><img alt="macOS build and tests" src="https://github.com/Defiabell/keykin/actions/workflows/build.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-35785b"></a>
+</p>
 
-Type to launch a jetpack, tend a garden or choreograph a cartoon duel on your Mac desktop.
+![The tabby fires up a jetpack and grows a sunflower](docs/solo.gif)
 
-[中文说明](README.zh-CN.md) · macOS 14+ · Swift & AppKit · [MIT](LICENSE)
+## Pick a scene
 
-![A tabby boxes a bulldog, trades spells with a raven and duels a rabbit with bamboo swords](docs/duels.gif)
+Try **A**, **L**, then **Space**. On a phone, tap the buttons in the [web demo](https://keykin.defiabell.com/). It reacts only on the page and never uses your microphone.
+
+| Scene | A | L | Space |
+| --- | --- | --- | --- |
+| [Jetpack](https://keykin.defiabell.com/#mecha) | Charge a plasma blast | Unfold wings | Take off and flip |
+| [Garden](https://keykin.defiabell.com/#garden) | Sow a seed | Water the sprout | Sniff the flower and sneeze |
+| [Boxing](https://keykin.defiabell.com/#box) | Throw a jab | Dodge and counter | Double knockout |
+| [Spell swap](https://keykin.defiabell.com/#spell) | Cast a spell | Bounce it back | Steal the wizard's hat |
+| [Bamboo duel](https://keykin.defiabell.com/#bamboo) | Block a strike | Leap and duck | Make the swords bloom |
+
+![Boxing with a bulldog, casting spells with a raven and fencing with a rabbit](docs/duels.gif)
 
 ## Try it
 
-With Apple's Command Line Tools or Xcode installed, run these commands from the repository root.
+Requires macOS 14 or later.
+
+1. In [Releases](https://github.com/Defiabell/keykin/releases), expand **Assets** and download the **macOS-universal.zip** build for Apple silicon or Intel. The beta is ad hoc signed and **not notarized by Apple**. If macOS blocks it, try the [source build](#build-from-source).
+2. Unzip, move **Keykin.app** to Applications, then open it. Click the characters to cycle through moves, or drag them to another corner.
+3. Open the **cat** in the menu bar (a paw in 2.4) to switch scenes, resize, play a demo or quit. Choose **Enable keyboard reactions** for system-wide play, then allow Keykin in **System Settings → Privacy & Security → Input Monitoring**. Reopen if prompted.
+
+Left and right letter keys trigger different moves. Return or eight quick taps also trigger the third move. Typing takes priority during automatic rounds.
+
+## What the app can see
+
+The Mac app works offline. It saves preferences locally and has no analytics. Keyboard and microphone reactions have separate switches.
+
+- **Clicks work but typing does nothing?** Keyboard reactions are off by default. When enabled, a listen-only event tap maps physical key codes to moves. Keykin never saves keystrokes or reads typed text. Test in a regular text field because secure input can suspend reactions. After a rebuild, check Input Monitoring again.
+- **Still playing during a muted call?** Microphone reactions are on by default on macOS 14.2+. Keykin checks Core Audio input activity without capturing audio. Muted calls and virtual devices can keep input active. Turn off **Microphone reactions** in the menu.
+- **Can't drag the cat?** Disable **Click through** or choose **Reset position** in the menu.
+
+## Build from source
+
+Install Xcode or Apple's Command Line Tools, then run in the repository root.
 
 ```sh
 ./build.sh --test
 open build/Keykin.app
 ```
 
-Click the characters to cycle through moves, or drag them anywhere. Open the **paw** in the menu bar to switch scenes, resize the window, let clicks pass through, or quit. The menu follows your Mac's English or Chinese language preference.
+The self-test checks all five scenes and simulates keyboard and microphone activity without requiring Input Monitoring. See [Contributing](CONTRIBUTING.md) for packaging, signing and custom artwork.
 
-| Trigger | Reaction |
-| --- | --- |
-| Left-side keys like A | First move |
-| Right-side keys like L | Second move |
-| Space, Return or eight quick taps | Third move |
-| An app starts using audio input | Automatic rounds with cyan sparks |
-| Typing during an automatic round | Gold sparks and immediate keyboard priority |
-
-## What the app can see
-
-**Keyboard reactions are opt-in.** Choose **Enable keyboard reactions** in the paw menu, then allow Keykin under **System Settings → Privacy & Security → Input Monitoring**. Reopen if prompted. Keykin uses a listen-only event tap to map physical key codes to moves. It never reads typed text, saves keystrokes or blocks input. Secure input can suspend reactions.
-
-**Microphone reactions** are on by default on macOS 14.2 and later. Keykin checks Core Audio's input activity flags. It never captures audio. A muted call or a virtual audio device may still keep input active. Toggle this feature separately in the paw menu.
-
-Keykin works offline. The app stores preferences locally and includes all 80 animation frames. It has no network client, analytics or runtime dependencies outside macOS.
-
-## Packaging
-
-Run `./build.sh --archive` to create a universal ZIP for Apple silicon and Intel plus a SHA-256 checksum in `build/`. The self-test runs on the host architecture. By default the archive is ad hoc signed and has no Apple notarization. macOS may block downloaded copies. You can review the source and build locally with the steps above.
-
-## Build and customize
-
-The build script compiles for your Mac and signs locally. Rebuilding with the default ad hoc signature may require granting Input Monitoring again. Set `CODE_SIGN_IDENTITY` to a signing identity you control for a consistent signature. The self-test exercises all five scenes and simulated keyboard and microphone activity without requesting keyboard access.
-
-To redraw a scene, replace its 16 transparent 384 × 256 PNGs under `Assets/`. Frame 0 is the resting pose. Change the frame sequences in `Sources/main.swift` to adjust the choreography. `Voice.swift` handles input activity and `Impact.swift` draws the sparks.
-
-The bundled character art was generated with AI and prepared as animation sprites. Code and bundled art are distributed under the [MIT license](LICENSE).
+[Report a bug or suggest a scene](https://github.com/Defiabell/keykin/issues/new/choose) · [MIT license](LICENSE) for the code and bundled artwork. The character art was generated with AI and prepared as animation sprites.
