@@ -18,6 +18,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 plutil -lint Info.plist
 cp Info.plist "$app/Contents/"
 cp LICENSE "$app/Contents/Resources/"
+./scripts/icon.sh "$app/Contents/Resources/Keykin.icns"
 for scene in Assets/*/; do
     mkdir -p "$app/Contents/Resources/$(basename "$scene")"
     cp "$scene"*.png "$app/Contents/Resources/$(basename "$scene")/"

@@ -73,8 +73,7 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     prefs.register(defaults: ["size": 240, "voice": true])
-    status.button?.image = NSImage(
-      systemSymbolName: "pawprint.fill", accessibilityDescription: "Keykin")
+    status.button?.image = menuIcon()
     status.button?.toolTip = "Keykin"
     let menu = NSMenu()
     menu.delegate = self
@@ -106,6 +105,15 @@ final class Keykin: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     content.addSubview(handle)
     if checking {
+      guard let url = Bundle.main.url(forResource: "Keykin", withExtension: "icns"),
+        let icon = NSImage(contentsOf: url), icon.isValid,
+        icon.representations.contains(where: { $0.pixelsWide == 1024 }),
+        status.button?.image?.isTemplate == true
+      else {
+        print("Missing app icon or menu template")
+        exit(1)
+      }
+      print("OK app and menu icons")
       for (index, pet) in pets.enumerated() {
         checkedScene = index
         impact.sceneID = pet.id
